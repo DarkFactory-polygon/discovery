@@ -658,6 +658,40 @@
       `REVIEW_STAGES` — `ConfigError`, у нас отказ политики в `approve`;
       раньше наша копия опечатку пропускала, а devtools — нет. Регрессия:
       `pause_after = ["desing"]` отказывается (красный на старой копии).
+- [ ] Ре-вендор английского `df_config.py` из devtools: новый sha256 в `PINNED.txt`, рамка `DarkFactory config: ` в `policy.py` и тестах — одним PR @owner:github:andrei-shtanakov @blocked_by:devtools#769 @id:df-config-english-revendor @epic:eco.discovery-runtime
+      Inbox `discovery#93` от devtools, принят 2026-12-03, slug прежний.
+      **Решение: да, английский принимаем.** Собственные сообщения рантайма и
+      так английские; кириллица в `src/` вне вендоренных копий — три строки
+      `policy.py` (рамка `конфиг DarkFactory: ` на 113 и 125, хвост
+      `конфиг …, вендоренный …` на 114) и две в `render.py`
+      (`@id:discovery-english-brief-surface`).
+      **Почему блокер.** Файл — побайтная копия, первый ход у владельца:
+      devtools переводит `governance/df_config.py` и присылает коммит и sha256
+      (как `discovery#78`, `#83`). Рамку раньше копии не переводим — иначе
+      смешанный отказ появится уже у нас: английская рамка, русский текст
+      `ConfigError`.
+      **Что сделать по доставке.** Копия + `PINNED.txt`; три строки
+      `policy.py`; `tests/test_policy.py:198, 293`. Рамку взять дословно ту,
+      что печатает сам devtools, — оператор видит один отказ из двух репо.
+- [ ] H1 брифа без кириллицы: `# Discovery Brief — {target} ({frame} frame)` вместо `({frame}-фрейм)`, заменой, без параметра языка @owner:github:andrei-shtanakov @blocked_by:devtools#769 @id:discovery-english-brief-surface @epic:eco.discovery-runtime
+      Inbox `discovery#94` от devtools (`dfl`), принят 2026-12-03, slug прежний.
+      **H1 — наш** (`render.py:465`), контракт его не задаёт, линтер и сам
+      рантайм его не читают; читает только devtools (`interview.h1_line`,
+      дословно). Замена, а не второй язык: параметра языка у рантайма нет,
+      заголовки секций уже английские по §2 контракта, и одна форма дешевле
+      двух. **Почему блокер.** Смена в одиночку ломает сверку координат брифа
+      у devtools. Подписанные брифы со старым H1 остаются навсегда
+      (`approved_content_hash` — по байтам), поэтому devtools сначала
+      принимает обе формы, и только потом мы меняем рендер.
+      **Категории гейта и шапка translation table — не наши.** `делать`,
+      `не делать`, `стоить`, `доказывать` и допустимые — значения перечисления
+      канона `discovery-toolkit` (контракт §2, GC-18/GC-19), у нас побайтная
+      копия; шапку `| Слова заказчика | Категория | …` сверяет GC-18. Своего
+      варианта у discovery быть не может: бриф с другими значениями валит
+      GC-19 и здесь, и у devtools. Ответ соседу: либо devtools показывает
+      перевод рядом со значением (канон не трогается), либо запрос на
+      английские значения идёт в `discovery-toolkit` — тогда контракт v1.5
+      с обоими наборами, и к нам он приедет обычным перепином.
 
 - [x] Короткий набор банка customer для фичи в существующем репо: `start --profile feature`, вопрос-фильтр на блоки 4–8 с раскрытием по структурному `expand` (PR #88) @owner:github:andrei-shtanakov @blocked_by:todo://discovery-toolkit/customer-frame-feature-profile @id:customer-frame-short-set @epic:eco.discovery-runtime
       Inbox `discovery#86` от devtools (`dfl`, `devtools#816`). Живой прогон
