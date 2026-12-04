@@ -658,7 +658,7 @@
       `REVIEW_STAGES` — `ConfigError`, у нас отказ политики в `approve`;
       раньше наша копия опечатку пропускала, а devtools — нет. Регрессия:
       `pause_after = ["desing"]` отказывается (красный на старой копии).
-- [ ] Ре-вендор английского `df_config.py` из devtools: новый sha256 в `PINNED.txt`, рамка `DarkFactory config: ` в `policy.py` и тестах — одним PR @owner:github:andrei-shtanakov @blocked_by:devtools#769 @id:df-config-english-revendor @epic:eco.discovery-runtime
+- [x] Ре-вендор английского `df_config.py` из devtools @ `67a6091`: новый sha256 в `PINNED.txt`, рамка `DarkFactory config: ` в `policy.py` и тестах (PR #96) @owner:github:andrei-shtanakov @blocked_by:devtools#769 @id:df-config-english-revendor @epic:eco.discovery-runtime
       Inbox `discovery#93` от devtools, принят 2026-12-03, slug прежний.
       **Решение: да, английский принимаем.** Собственные сообщения рантайма и
       так английские; кириллица в `src/` вне вендоренных копий — три строки
@@ -673,7 +673,12 @@
       **Что сделать по доставке.** Копия + `PINNED.txt`; три строки
       `policy.py`; `tests/test_policy.py:198, 293`. Рамку взять дословно ту,
       что печатает сам devtools, — оператор видит один отказ из двух репо.
-- [ ] H1 брифа без кириллицы: `# Discovery Brief — {target} ({frame} frame)` вместо `({frame}-фрейм)`, заменой, без параметра языка @owner:github:andrei-shtanakov @blocked_by:devtools#769 @id:discovery-english-brief-surface @epic:eco.discovery-runtime
+      **Доставлено 2026-12-04** (devtools#867): sha256 `c58e3bd2…` сверен с
+      issue и с blob апстрима. Вместе с копией приехал английский баннер
+      `test mode:` — поправлены утверждения в `test_policy.py`,
+      `test_approve_cli.py` (в том числе отрицательное, которое иначе
+      осталось бы зелёным и пустым) и строка `README.md`.
+- [x] H1 брифа без кириллицы: `# Discovery Brief — {target} ({frame} frame)` вместо `({frame}-фрейм)`, заменой, без параметра языка (PR #96) @owner:github:andrei-shtanakov @blocked_by:devtools#769 @id:discovery-english-brief-surface @epic:eco.discovery-runtime
       Inbox `discovery#94` от devtools (`dfl`), принят 2026-12-03, slug прежний.
       **H1 — наш** (`render.py:465`), контракт его не задаёт, линтер и сам
       рантайм его не читают; читает только devtools (`interview.h1_line`,
@@ -692,6 +697,9 @@
       перевод рядом со значением (канон не трогается), либо запрос на
       английские значения идёт в `discovery-toolkit` — тогда контракт v1.5
       с обоими наборами, и к нам он приедет обычным перепином.
+      **Сделано 2026-12-04:** devtools принимает обе формы H1 (devtools#867)
+      и выбрал перевод категорий при показе (devtools#866) — канон не
+      тронут, запроса в `discovery-toolkit` нет.
 
 - [x] Короткий набор банка customer для фичи в существующем репо: `start --profile feature`, вопрос-фильтр на блоки 4–8 с раскрытием по структурному `expand` (PR #88) @owner:github:andrei-shtanakov @blocked_by:todo://discovery-toolkit/customer-frame-feature-profile @id:customer-frame-short-set @epic:eco.discovery-runtime
       Inbox `discovery#86` от devtools (`dfl`, `devtools#816`). Живой прогон
