@@ -257,7 +257,7 @@ class TestFromDarkFactoryConfig:
         forge = _Forge("abc", f"{policy.ALLOWLIST_KEY}=bob\n")
 
         with pytest.raises(
-            policy.PolicyRefused, match="differs from approval_policy_source.env"
+            policy.PolicyRefused, match=r"differs from approval_policy_source\.env"
         ):
             policy.allowlist(forge)
         assert forge.asked is False
