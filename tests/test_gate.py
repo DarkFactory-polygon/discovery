@@ -259,7 +259,7 @@ conflicts: 0
 traces_to: []
 ---
 
-# Discovery Brief — org/repo (customer-фрейм)
+# Discovery Brief — org/repo (customer frame)
 
 ## Functional Requirements
 

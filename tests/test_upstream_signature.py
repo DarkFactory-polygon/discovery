@@ -46,7 +46,7 @@ conflicts: 0
 traces_to: []
 ---
 
-# Discovery Brief — org/polygon (customer-фрейм)
+# Discovery Brief — org/polygon (customer frame)
 
 ## Goals
 

@@ -186,7 +186,7 @@ class TestFromDarkFactoryConfig:
         path.symlink_to(tmp_path / "missing.toml")
         forge = _Forge("abc", f"{policy.ALLOWLIST_KEY}=alice\n")
 
-        with pytest.raises(policy.PolicyRefused, match="висячая симлинка"):
+        with pytest.raises(policy.PolicyRefused, match="dangling symlink"):
             policy.allowlist(forge)
         assert forge.asked is False
 
@@ -195,7 +195,7 @@ class TestFromDarkFactoryConfig:
         _config_file(monkeypatch).write_text("not = [toml", encoding="utf-8")
         forge = _Forge("abc", f"{policy.ALLOWLIST_KEY}=alice\n")
 
-        with pytest.raises(policy.PolicyRefused, match="^конфиг DarkFactory: "):
+        with pytest.raises(policy.PolicyRefused, match="^DarkFactory config: "):
             policy.allowlist(forge)
         assert forge.asked is False
 
@@ -223,7 +223,7 @@ class TestFromDarkFactoryConfig:
 
     def test_strict_config_with_review_table_still_loads(self, monkeypatch):
         # devtools#768 added an optional [review] table; a vendored loader
-        # without it refuses the whole config ("неизвестный ключ review").
+        # without it refuses the whole config ("unknown key review").
         monkeypatch.delenv(policy.ALLOWLIST_KEY, raising=False)
         path = _config_file(monkeypatch)
         text = path.read_text(encoding="utf-8")
@@ -245,7 +245,7 @@ class TestFromDarkFactoryConfig:
         )
         forge = _Forge("abc", f"{policy.ALLOWLIST_KEY}=bob\n")
 
-        with pytest.raises(policy.PolicyRefused, match="неизвестный этап desing"):
+        with pytest.raises(policy.PolicyRefused, match="unknown stage desing"):
             policy.resolve(forge)
         assert forge.asked is False
 
@@ -256,7 +256,9 @@ class TestFromDarkFactoryConfig:
         path.write_text(text.replace("main", "other-ref"), encoding="utf-8")
         forge = _Forge("abc", f"{policy.ALLOWLIST_KEY}=bob\n")
 
-        with pytest.raises(policy.PolicyRefused, match="расходится с"):
+        with pytest.raises(
+            policy.PolicyRefused, match=r"differs from approval_policy_source\.env"
+        ):
             policy.allowlist(forge)
         assert forge.asked is False
 
@@ -267,7 +269,7 @@ class TestFromDarkFactoryConfig:
         allowed, banner = policy.resolve(_Forge("abc", "x"))
 
         assert allowed == frozenset({"alice"})
-        assert banner is not None and banner.startswith("режим test:")
+        assert banner is not None and banner.startswith("test mode:")
 
     @pytest.mark.no_df_config
     def test_no_config_skips_the_cross_check(self, monkeypatch):
@@ -290,6 +292,6 @@ class TestTestModeAnchor:
         monkeypatch.setenv("XDG_CONFIG_HOME", str(forged))
         forge = _Forge("abc", f"{policy.ALLOWLIST_KEY}=alice\n")
 
-        with pytest.raises(policy.PolicyRefused, match="^конфиг DarkFactory: "):
+        with pytest.raises(policy.PolicyRefused, match="^DarkFactory config: "):
             policy.allowlist(forge)
         assert forge.asked is False

@@ -72,7 +72,7 @@ conflicts: 0
 traces_to: []
 ---
 
-# Discovery Brief — org/polygon (customer-фрейм)
+# Discovery Brief — org/polygon (customer frame)
 
 ## Goals
 
@@ -625,10 +625,10 @@ model = "claude-opus-5"
 
         captured = capsys.readouterr()
         assert code == 0
-        assert "режим test:" in captured.err
+        assert "test mode:" in captured.err
         assert json.loads(captured.out)["operation"] == {"status": "ok"}
 
     def test_strict_prints_no_banner(self, capsys, forge, brief):
         cli.main(["approve", BRIEF_PATH, "--repo", REPO, "--pr", str(PR)])
 
-        assert "режим test:" not in capsys.readouterr().err
+        assert "test mode:" not in capsys.readouterr().err

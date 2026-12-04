@@ -99,7 +99,7 @@ from them is refused. The environment never supplies it: a set
 `AUTHORIZED_APPROVER_ACCOUNTS` is refused by name. In test mode
 (`mode = "test"` in `~/.config/darkfactory/config.toml`, accepted only from the
 user's canonical path) the single approver is `accounts.human`, no policy
-repository is read, and `approve` prints a `режим test:` banner to stderr. A
+repository is read, and `approve` prints a `test mode:` banner to stderr. A
 broken config is refused. Facts that cannot
 be established — forge unreachable, policy unreadable, a merged PR whose
 merger is unknown — are `unknown` (exit 1), and nothing is written; a fact

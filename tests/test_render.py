@@ -287,7 +287,7 @@ class TestBodyRendering:
         body = text.split("---\n", 2)[2]
 
         assert body.lstrip().startswith(
-            "# Discovery Brief — org/repo (customer-фрейм)"
+            "# Discovery Brief — org/repo (customer frame)"
         ), (
             "a brief with no title is an anonymous document once it leaves the "
             "session directory"
