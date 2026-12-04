@@ -1,4 +1,4 @@
 upstream: git@github.com:andrei-shtanakov/devtools.git
-commit: 34cbab8f7092da3b35457b74ed4c061259439edc
+commit: 67a60919f304fecd4e75c4ad99dc4493f40bf7fa
 
-df_config.py 7c967aabb3b018b9b5dc15b22f28b5970202585cc8916a145180ab4014ce8540
+df_config.py c58e3bd2a50f55ae36bc3ca4467145dee1d5ba7043a1610f1cce0fc21cd105b9

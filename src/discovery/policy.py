@@ -110,8 +110,8 @@ def _strict_cross_check(cfg: df_config.DfConfig) -> None:
     vendored = source()
     if mine != vendored:
         raise PolicyRefused(
-            "конфиг DarkFactory: [policy] расходится с approval_policy_source.env: "
-            f"конфиг {mine}, вендоренный {vendored}"
+            "DarkFactory config: [policy] differs from approval_policy_source.env: "
+            f"config {mine}, vendored {vendored}"
         )
 
 
@@ -122,7 +122,7 @@ def _load_config() -> df_config.DfConfig | None:
     try:
         return df_config.load(os.environ)
     except df_config.ConfigError as exc:
-        raise PolicyRefused(f"конфиг DarkFactory: {exc}") from exc
+        raise PolicyRefused(f"DarkFactory config: {exc}") from exc
 
 
 def resolve(forge: Forge) -> tuple[frozenset[str], str | None]:

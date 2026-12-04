@@ -462,7 +462,7 @@ def render_brief(
     }
 
     frontmatter = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True)
-    title = f"# Discovery Brief — {header.target} ({frame}-фрейм)"
+    title = f"# Discovery Brief — {header.target} ({frame} frame)"
     # Intake refuses rows outside the table's frame, but a journal written
     # before v1.3 may hold them, and GC-18 would not check them there.
     rows = _rows_of(parsed) if frame == TRANSLATION_FRAME else []
