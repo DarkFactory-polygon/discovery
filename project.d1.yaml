@@ -14,7 +14,7 @@ description: 'Догоняющий прогон одного воркстрим�
   — содержимое base branch, а не task-level зависимости.
 
   '
-repo_url: https://github.com/andrei-shtanakov/discovery
+repo_url: https://github.com/DarkFactory-polygon/discovery
 repo_path: ~/labs/all_ai_orchestrators/discovery
 workspace_base: ~/labs/all_ai_orchestrators/discovery-maestro-ws
 max_concurrent: 1

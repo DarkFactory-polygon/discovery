@@ -1,4 +1,4 @@
-upstream: git@github.com:andrei-shtanakov/devtools.git
+upstream: git@github.com:DarkFactory-polygon/dev-tools.git
 commit: 67a60919f304fecd4e75c4ad99dc4493f40bf7fa
 
 df_config.py c58e3bd2a50f55ae36bc3ca4467145dee1d5ba7043a1610f1cce0fc21cd105b9

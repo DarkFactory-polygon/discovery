@@ -2,7 +2,7 @@
 
 Same three modes and exit codes as check_vendor.py (0 ok · 1 failed · 3 unknown),
 reusing its functions for a second vendored copy:
-`src/discovery/darkfactory/` pinned against andrei-shtanakov/devtools.
+`src/discovery/darkfactory/` pinned against DarkFactory-polygon/dev-tools.
 Destination override: set DF_CONFIG_VENDOR_DEST to an absolute path.
 """
 
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_vendor  # noqa: E402
 from check_vendor import Verdict  # noqa: E402
 
-UPSTREAM_REPO = "andrei-shtanakov/devtools"
+UPSTREAM_REPO = "DarkFactory-polygon/dev-tools"
 SURFACE = frozenset({"df_config.py"})
 UPSTREAM_PATHS = {"df_config.py": "governance/df_config.py"}
 
