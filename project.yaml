@@ -23,7 +23,7 @@ description: |
 
 # Maestro требует абсолютный или ~-путь (validate_repo_path); ~ держит конфиг
 # свободным от машинно-специфичного имени пользователя.
-repo_url: https://github.com/andrei-shtanakov/discovery
+repo_url: https://github.com/DarkFactory-polygon/discovery
 repo_path: ~/labs/all_ai_orchestrators/discovery
 workspace_base: ~/labs/all_ai_orchestrators/discovery-maestro-ws
 

@@ -44,7 +44,7 @@ class TestCheckVendorRed:
         engineer_sha = hashlib.sha256(engineer.read_bytes()).hexdigest()
         bank = ".claude/skills/discovery-interview/frames"
         (dest / "PINNED.txt").write_text(
-            "upstream: git@github.com:andrei-shtanakov/discovery-toolkit.git\n"
+            "upstream: git@github.com:DarkFactory-polygon/discovery-toolkit.git\n"
             "commit: 0000000000000000000000000000000000000000\n"
             "\n"
             f"DISCOVERY-BRIEF-CONTRACT.md {md_sha}\n"

@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-REPO = "andrei-shtanakov/discovery-toolkit"
+REPO = "DarkFactory-polygon/discovery-toolkit"
 CONTENTS_API = f"https://api.github.com/repos/{REPO}/contents/{{rel}}?ref={{commit}}"
 HEAD_API = f"https://api.github.com/repos/{REPO}/commits/HEAD"
 

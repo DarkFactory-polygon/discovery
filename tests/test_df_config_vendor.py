@@ -124,7 +124,7 @@ def test_drift_unreachable_is_unknown():
 
 
 def test_check_vendor_defaults_still_target_the_contract_copy():
-    assert check_vendor.REPO == "andrei-shtanakov/discovery-toolkit"
+    assert check_vendor.REPO == "DarkFactory-polygon/discovery-toolkit"
     assert checker.UPSTREAM_REPO != check_vendor.REPO
 
 
