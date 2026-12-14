@@ -1,0 +1,49 @@
+# OneDev port of .github/workflows/python.yml and of the offline half of
+# vendor-integrity.yml. Validated on OneDev 17.2.11.
+# Job name stays `test`: the merge gate requires a check with exactly this name.
+#
+# Not ported, still GitHub-only: vendor-integrity `provenance` and
+# vendor-drift. They read upstream from GitHub with a token, which a LAN build
+# does not have.
+version: 53
+jobs:
+- name: test
+  steps:
+  - !CheckoutStep
+    name: checkout
+    cloneCredential: !DefaultCredential {}
+    withLfs: false
+    withSubmodules: false
+    condition: SUCCESSFUL
+  - !CommandStep
+    name: ruff, pyrefly, pytest, vendor consistency
+    runInContainer: true
+    image: ghcr.io/astral-sh/uv:bookworm-slim
+    interpreter: !PosixInterpreter
+      shell: sh
+      commands: |
+        set -e
+        # The slim image has no git; the vendor_pull tests call it.
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends git >/dev/null
+        uv python install 3.12
+        export UV_PYTHON=3.12
+        uv sync --dev --locked
+        uv run ruff format --check .
+        uv run ruff check .
+        uv run pyrefly check
+        uv run pytest
+        uv run tools/check_vendor.py consistency
+        uv run tools/check_df_config_vendor.py consistency
+    useTTY: false
+    runAs: '0:0'
+    condition: SUCCESSFUL
+  triggers:
+  - !BranchUpdateTrigger
+    branches: master
+    userMatch: anyone
+  - !PullRequestUpdateTrigger {}
+  retryCondition: never
+  maxRetries: 3
+  retryDelay: 30
+  timeout: 1800
