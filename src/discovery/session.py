@@ -17,6 +17,10 @@ import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from discovery.contract.gate_check import FRAMES
+from discovery.fileio import write_all
+from discovery.questions import FEATURE, PROFILES
+
 
 class SessionUnreadable(Exception):
     """Raised when a session's header cannot be found or parsed."""
@@ -53,11 +57,38 @@ def _validate_session_id(session_id: str) -> None:
         raise InvalidSessionId(f"invalid session_id: {session_id!r}")
 
 
-def _write_all(fd: int, data: bytes) -> None:
-    """Write every byte of ``data`` to ``fd``, looping past short writes."""
-    view = memoryview(data)
-    while view:
-        view = view[os.write(fd, view) :]
+_STRING_FIELDS = ("session_id", "target", "source_pin", "created_at")
+
+
+def _validate_header(header: SessionHeader) -> None:
+    """Refuse a header whose field values are not what the runtime relies on.
+
+    `SessionHeader(**raw)` checks only the field names; JSON can put any
+    value under them. Each refusal names the field, so a damaged session
+    says what is wrong with it instead of failing later with a traceback or
+    being read with a wrong meaning (a string `traces_to` is a list of
+    characters, an unknown `profile` would behave as `full`).
+    """
+    for name in _STRING_FIELDS:
+        value = getattr(header, name)
+        if not isinstance(value, str):
+            raise ValueError(f"{name} must be a string, got {value!r}")
+    if not isinstance(header.frame, str) or header.frame not in FRAMES:
+        raise ValueError(f"frame must be one of {sorted(FRAMES)}, got {header.frame!r}")
+    traces_to = header.traces_to
+    if not isinstance(traces_to, list) or not all(
+        isinstance(item, str) for item in traces_to
+    ):
+        raise ValueError(f"traces_to must be a list of strings, got {traces_to!r}")
+    if not isinstance(header.profile, str) or header.profile not in PROFILES:
+        raise ValueError(
+            f"profile must be one of {list(PROFILES)}, got {header.profile!r}"
+        )
+    if header.profile == FEATURE and header.frame != "customer":
+        raise ValueError(
+            f"profile {FEATURE!r} applies to the customer frame only, "
+            f"got frame {header.frame!r}"
+        )
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -73,7 +104,7 @@ def _atomic_write(path: Path, text: str) -> None:
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
     try:
         try:
-            _write_all(fd, text.encode("utf-8"))
+            write_all(fd, text.encode("utf-8"))
             os.fsync(fd)
         finally:
             os.close(fd)
@@ -139,12 +170,17 @@ class Session:
 
     @staticmethod
     def load(root: Path, session_id: str) -> "Session":
-        """Load `<root>/<session_id>/header.json` into a `SessionHeader`."""
+        """Load `<root>/<session_id>/header.json` into a `SessionHeader`.
+
+        Field names and values are both checked (`_validate_header`); a
+        header that fails either is `SessionUnreadable`, naming the field.
+        """
         _validate_session_id(session_id)
         path = root / session_id / "header.json"
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
             header = SessionHeader(**raw)
+            _validate_header(header)
         except (OSError, ValueError, TypeError) as exc:
             raise SessionUnreadable(f"{path.parent}: {exc}") from exc
         if header.session_id != session_id:

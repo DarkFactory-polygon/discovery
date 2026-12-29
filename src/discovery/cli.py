@@ -202,17 +202,23 @@ def _admit_upstream(args: argparse.Namespace) -> dict[str, str]:
     return {UPSTREAM_NAME: admit(Path(args.upstream))}
 
 
-def _refuse_unnameable_refs(refs: list[str]) -> None:
-    """Refuse a `--traces-to` no file can be named by, before any session.
+def _refuse_non_utf8(option: str, value: str, what: str) -> None:
+    """Refuse an argument that is not valid UTF-8, naming `option`.
 
     argv decodes an invalid byte to a lone surrogate. Accepted, it could not
-    be written to `header.json`, leaving a session no `status` can read.
+    be written to `header.json` or `journal.jsonl`: a traceback instead of an
+    envelope, and for `start` a session no `status` can read.
     """
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise CallRefused(f"{option} {value!r} is not {what}") from exc
+
+
+def _refuse_unnameable_refs(refs: list[str]) -> None:
+    """Refuse a `--traces-to` no file can be named by, before any session."""
     for ref in refs:
-        try:
-            ref.encode("utf-8")
-        except UnicodeEncodeError as exc:
-            raise CallRefused(f"--traces-to {ref!r} is not a usable path") from exc
+        _refuse_non_utf8("--traces-to", ref, "a usable path")
         if "\0" in ref:
             raise CallRefused(f"--traces-to {ref!r} is not a usable path")
 
@@ -229,6 +235,7 @@ def cmd_start(args: argparse.Namespace) -> int:
             f"--profile {FEATURE} applies to the customer frame only, "
             f"got {args.frame!r}"
         )
+    _refuse_non_utf8("--target", args.target, "valid UTF-8")
     _refuse_unnameable_refs(args.traces_to)
     source = build_source()
     files = _admit_upstream(args)
@@ -375,6 +382,7 @@ def _filter_ids(
 
 def cmd_answer(args: argparse.Namespace) -> int:
     """Resolve the target question, then no-op / refuse / record / supersede."""
+    _refuse_non_utf8("--role", args.role, "valid UTF-8")
     source = build_source()
     session = Session.load(sessions_root(), args.session)
     header = session.header

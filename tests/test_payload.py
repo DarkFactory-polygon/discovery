@@ -1,5 +1,7 @@
 """Tests for `discovery.payload`, exercising [DESIGN-013]-[DESIGN-015]."""
 
+from datetime import date
+
 import pytest
 
 from discovery.payload import (
@@ -134,6 +136,60 @@ class TestTracesType:
         assert "FR-01" in str(exc.value)
 
 
+class TestQuestionBooleans:
+    """`blocking` and `resolved` of a `Q-NN` must be YAML booleans: render
+    counts only the YAML `true`, the linter reads the rendered text, so a
+    quoted `"true"` would make the counters disagree with the body (GC-10)."""
+
+    @staticmethod
+    def _answer(eid, field, value):
+        return (
+            "text: an answer\n"
+            "entries:\n"
+            f"  - id: {eid}\n"
+            "    body: an open question\n"
+            "    owner_role: analyst\n"
+            f"    {field}: {value}\n"
+        )
+
+    @pytest.mark.parametrize("field", ["blocking", "resolved"])
+    @pytest.mark.parametrize(
+        ("value", "shown"),
+        [('"true"', "'true'"), ('"false"', "'false'"), ("1", "1"), ("", "None")],
+    )
+    def test_a_non_boolean_is_refused_with_id_field_and_value(
+        self, field, value, shown
+    ):
+        with pytest.raises(PayloadInvalid) as exc:
+            parse_payload(self._answer("Q-01", field, value))
+        message = str(exc.value)
+        assert "Q-01" in message
+        assert repr(field) in message
+        assert shown in message
+
+    @pytest.mark.parametrize("field", ["blocking", "resolved"])
+    @pytest.mark.parametrize("value", ["true", "false"])
+    def test_a_boolean_is_accepted(self, field, value):
+        payload = parse_payload(self._answer("Q-01", field, value))
+
+        assert payload.entries[0].eid == "Q-01"
+        assert field in payload.entries[0].fields
+
+    def test_a_question_without_these_fields_is_accepted(self):
+        payload = parse_payload(
+            "text: t\nentries:\n  - id: Q-01\n    body: b\n    owner_role: analyst\n"
+        )
+
+        assert payload.entries[0].fields == {"owner_role": "analyst"}
+
+    @pytest.mark.parametrize("eid", ["X-01", "FR-01", "QA-01"])
+    @pytest.mark.parametrize("field", ["blocking", "resolved"])
+    def test_other_prefixes_are_not_affected(self, eid, field):
+        payload = parse_payload(self._answer(eid, field, '"true"'))
+
+        assert payload.entries[0].fields[field] == "true"
+
+
 class TestTranslations:
     """Contract v1.3: rows of the customer brief's `## Translation table`."""
 
@@ -210,3 +266,21 @@ def test_yaml_nested_past_the_recursion_limit_is_invalid():
     deep = "[" * 5000 + "]" * 5000
     with pytest.raises(PayloadInvalid, match="nested"):
         parse_payload(f"text: x\nentries: {deep}\n")
+
+
+class TestImpossibleDate:
+    """An unquoted date that does not exist makes PyYAML raise a plain
+    `ValueError`, not a `YAMLError`: a refusal, never a traceback."""
+
+    @staticmethod
+    def _answer(due):
+        return f"text: x\ntranslations:\n  - words: a\n    due: {due}\n"
+
+    def test_a_date_that_does_not_exist_is_invalid_with_the_reason(self):
+        with pytest.raises(PayloadInvalid, match="invalid YAML value: day "):
+            parse_payload(self._answer("2026-02-30"))
+
+    def test_an_existing_date_is_still_accepted(self):
+        payload = parse_payload(self._answer("2026-02-28"))
+
+        assert payload.translations == [{"words": "a", "due": date(2026, 2, 28)}]

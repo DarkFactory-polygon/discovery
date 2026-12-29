@@ -22,6 +22,12 @@ ID_RE = re.compile(r"^[A-Z]+-\d+$")
 # trace. Refusing instead of guessing is the point (§7) — do not "fix" this
 # asymmetry by normalising here too.
 LIST_FIELDS = {"traces"}
+# `render` counts a `Q-NN` as blocking/resolved only for the YAML value
+# `true`, while the linter reads the rendered text: a quoted `"true"` would
+# make the frontmatter counters disagree with the body (GC-10). Refused, not
+# converted, so journals already written render exactly as before.
+QUESTION_PREFIX = "Q-"
+QUESTION_BOOL_FIELDS = {"blocking", "resolved"}
 # Contract v1.3, customer frame: one row of `## Translation table` per
 # stakeholder statement. Column order is the contract's; `render` owns it.
 TRANSLATION_COLUMNS = (
@@ -76,6 +82,15 @@ def _parse_entry(item: Any) -> Entry:
                 f"{eid}: {key!r} must be a YAML list, got "
                 f"{type(value).__name__}: {value!r}"
             )
+        if (
+            eid.startswith(QUESTION_PREFIX)
+            and key in QUESTION_BOOL_FIELDS
+            and not isinstance(value, bool)
+        ):
+            raise PayloadInvalid(
+                f"{eid}: {key!r} must be YAML true or false, got "
+                f"{type(value).__name__}: {value!r}"
+            )
     # A validated `traces` list is stored here as its Python repr (e.g.
     # "['G-01']"), not as a list — nothing in this module consumes it, since
     # `render` re-parses the raw payload YAML itself. A future reader of
@@ -89,9 +104,10 @@ def parse_payload(raw: str) -> AnswerPayload:
 
     Raises `PayloadInvalid` on a YAML syntax error, a non-mapping document,
     a missing `text` key, a non-list `entries` value, an entry without an
-    `id`, an entry `id` not matching `ID_RE`, one id declared twice, a
-    malformed `translations` list, an `expand` that is not a YAML bool, or
-    YAML nested too deeply to parse.
+    `id`, an entry `id` not matching `ID_RE`, a `Q-` entry whose `blocking`
+    or `resolved` is not a YAML bool, one id declared twice, a
+    malformed `translations` list, an `expand` that is not a YAML bool,
+    YAML nested too deeply to parse, or an unquoted date that does not exist.
     """
     try:
         doc = yaml.safe_load(raw)
@@ -101,6 +117,12 @@ def parse_payload(raw: str) -> AnswerPayload:
         # PyYAML's composer recurses per nesting level; ~1000 levels raise
         # this, and it is not a `YAMLError`.
         raise PayloadInvalid("YAML nested too deeply to parse") from exc
+    except ValueError as exc:
+        # An unquoted timestamp that is not a real date (`due: 2026-02-30`)
+        # reaches `datetime.date()` in PyYAML's constructor, which raises a
+        # plain `ValueError`, not a `YAMLError`. Caught here, around
+        # `safe_load` only, so a `ValueError` elsewhere stays a bug.
+        raise PayloadInvalid(f"invalid YAML value: {exc}") from exc
     if not isinstance(doc, dict) or "text" not in doc:
         raise PayloadInvalid(f"payload missing text: {doc!r}")
     text = str(doc["text"]).strip()
