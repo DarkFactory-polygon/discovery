@@ -9,7 +9,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-from discovery.contract.gate_check import FRAMES, check
+from discovery.contract.gate_check import FRAMES, check, main
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
@@ -64,3 +64,14 @@ def test_gate_check_reports_findings_for_empty_brief():
     findings = check("", base_dir=None)
 
     assert findings
+
+
+def test_gate_check_quiet_prints_only_the_verdict_line(tmp_path, capsys):
+    brief = tmp_path / "empty.md"
+    brief.write_text("", encoding="utf-8")
+
+    assert main([str(brief)]) == 1
+    assert "GC-01" in capsys.readouterr().out
+
+    assert main(["--quiet", str(brief)]) == 1
+    assert capsys.readouterr().out == "empty.md: FAIL (1 errors, 0 warnings)\n"

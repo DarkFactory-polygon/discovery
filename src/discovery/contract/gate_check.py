@@ -3,7 +3,9 @@
 Правила GC-01…GC-22 — нормативный реестр в контракте §5. Каждое finding несёт ID
 правила; выход 1, если есть хотя бы одна ошибка.
 
-Запуск: uv run gate_check.py <brief.md> [<brief2.md> ...]
+Запуск: uv run gate_check.py [--quiet] <brief.md> [<brief2.md> ...]
+
+--quiet — печатать только итоговую строку по каждому файлу, без отдельных findings.
 """
 
 from __future__ import annotations
@@ -630,16 +632,19 @@ def check(text: str, base_dir: Path | None = None) -> list[Finding]:
 
 
 def main(argv: list[str]) -> int:
-    if not argv:
+    quiet = "--quiet" in argv
+    paths = [arg for arg in argv if arg != "--quiet"]
+    if not paths:
         print(__doc__)
         return 2
     exit_code = 0
-    for arg in argv:
+    for arg in paths:
         path = Path(arg)
         findings = check(path.read_text(encoding="utf-8"), base_dir=path.parent)
         errors = [f for f in findings if f.level == "error"]
-        for f in findings:
-            print(f"{path.name}: {f}")
+        if not quiet:
+            for f in findings:
+                print(f"{path.name}: {f}")
         verdict = "FAIL" if errors else "PASS"
         print(f"{path.name}: {verdict} ({len(errors)} errors, {len(findings) - len(errors)} warnings)")
         if errors:
