@@ -205,3 +205,73 @@ def test_header_disagreeing_with_its_directory_is_unreadable(tmp_path):
     with pytest.raises(SessionUnreadable):
         Session.load(tmp_path, "s-real")
     assert session.header.session_id == "s-real"
+
+
+def _write_raw_header(root, changes, drop=()):
+    """Create a valid session, then overwrite header fields in the raw JSON."""
+    Session.create(root, _make_header())
+    path = root / "sess-1" / "header.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw.update(changes)
+    for name in drop:
+        raw.pop(name, None)
+    path.write_text(json.dumps(raw), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("field", "bad_value"),
+    [
+        ("session_id", 5),
+        ("target", None),
+        ("target", ["org/repo"]),
+        ("source_pin", 1),
+        ("created_at", {"at": "2026"}),
+        ("frame", "foo"),
+        ("frame", 5),
+        ("frame", ["customer"]),
+        ("traces_to", 5),
+        ("traces_to", "up.md"),
+        ("traces_to", ["up.md", 7]),
+        ("traces_to", None),
+        ("profile", "lite"),
+        ("profile", 1),
+        ("profile", None),
+    ],
+)
+def test_load_header_with_bad_value_raises_naming_the_field(tmp_path, field, bad_value):
+    root = tmp_path / "sessions"
+    _write_raw_header(root, {field: bad_value})
+
+    with pytest.raises(SessionUnreadable, match=field):
+        Session.load(root, "sess-1")
+
+
+def test_load_feature_profile_outside_customer_frame_raises(tmp_path):
+    root = tmp_path / "sessions"
+    _write_raw_header(root, {"frame": "engineer", "profile": "feature"})
+
+    with pytest.raises(SessionUnreadable, match="profile"):
+        Session.load(root, "sess-1")
+
+
+@pytest.mark.parametrize(
+    ("frame", "profile"),
+    [("customer", "full"), ("customer", "feature"), ("engineer", "full")],
+)
+def test_load_valid_header_with_profile(tmp_path, frame, profile):
+    root = tmp_path / "sessions"
+    _write_raw_header(root, {"frame": frame, "profile": profile})
+
+    header = Session.load(root, "sess-1").header
+
+    assert (header.frame, header.profile) == (frame, profile)
+
+
+def test_load_valid_header_without_profile_reads_as_full(tmp_path):
+    root = tmp_path / "sessions"
+    _write_raw_header(root, {"traces_to": []}, drop=("profile",))
+
+    header = Session.load(root, "sess-1").header
+
+    assert header.profile == "full"
+    assert header.traces_to == []

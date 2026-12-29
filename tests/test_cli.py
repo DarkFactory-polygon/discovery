@@ -444,6 +444,26 @@ class TestSessionIdentitySpoofing:
         assert any(e["event"] == "question_asked" for e in events)
 
 
+def test_status_on_a_header_with_an_unknown_frame_is_one_unknown_envelope(
+    capsys, monkeypatch, tmp_path
+):
+    """DFY-47: `frame: "foo"` is refused at load, not a traceback later."""
+    session_id, _, _ = _start(capsys, monkeypatch, tmp_path, ONE_QUESTION)
+    header_path = cli._session_dir(session_id) / "header.json"
+    header = json.loads(header_path.read_text(encoding="utf-8"))
+    header["frame"] = "foo"
+    header_path.write_text(json.dumps(header), encoding="utf-8")
+
+    code = cli.main(["status", "--session", session_id])
+    out = capsys.readouterr().out
+
+    envelope = json.loads(out)  # exactly one JSON document on stdout
+    assert set(envelope) == ENVELOPE_KEYS
+    assert envelope["operation"]["status"] == "unknown"
+    assert "frame" in envelope["operation"]["reason"]
+    assert code == 1
+
+
 class TestMainExceptionHandling:
     """main() collapses OSError/PayloadInvalid/JournalUnreadable/UnicodeDecodeError
     to the `unknown` envelope, never a raw traceback."""
@@ -725,3 +745,110 @@ class TestDeepYaml:
         assert code == 1
         assert envelope["operation"]["status"] == "unknown"
         assert cli._journal(session_id).events() == before
+
+
+class TestImpossibleDate:
+    """An unquoted date that does not exist is a refusal, never a traceback."""
+
+    @staticmethod
+    def _answer(capsys, session_id, tmp_path, due):
+        answer = tmp_path / "answer.yaml"
+        answer.write_text(f"text: x\ntranslations:\n  - words: a\n    due: {due}\n")
+        return _run(
+            capsys,
+            ["answer", "--session", session_id, "--role", "po", "--file", str(answer)],
+        )
+
+    def test_an_impossible_date_is_exit_1_and_leaves_the_journal_unchanged(
+        self, capsys, monkeypatch, tmp_path
+    ):
+        session_id, _, _ = _start(capsys, monkeypatch, tmp_path, ONE_QUESTION)
+        journal_path = cli._session_dir(session_id) / "journal.jsonl"
+        before = journal_path.read_bytes()
+
+        code, envelope = self._answer(capsys, session_id, tmp_path, "2026-02-30")
+
+        assert code == 1
+        assert set(envelope) == ENVELOPE_KEYS
+        assert envelope["operation"]["status"] == "unknown"
+        assert "invalid YAML value: day " in envelope["operation"]["reason"]
+        assert journal_path.read_bytes() == before
+
+    def test_an_existing_date_is_still_accepted(self, capsys, monkeypatch, tmp_path):
+        session_id, _, _ = _start(capsys, monkeypatch, tmp_path, ONE_QUESTION)
+
+        code, envelope = self._answer(capsys, session_id, tmp_path, "2026-02-28")
+
+        assert code != 1
+        assert envelope["operation"]["status"] != "unknown"
+
+
+class TestArgumentsThatAreNotUtf8:
+    """argv decodes an invalid byte to a lone surrogate. `--target` and
+    `--role` carrying one are refused before anything is written, never a
+    `UnicodeEncodeError` traceback (DFY-46)."""
+
+    @staticmethod
+    def _answer(capsys, session_id, tmp_path, role):
+        answer = tmp_path / "answer.yaml"
+        answer.write_text(_payload("an answer"), encoding="utf-8")
+        return _run(
+            capsys,
+            ["answer", "--session", session_id, "--role", role, "--file", str(answer)],
+        )
+
+    def test_a_target_that_is_not_utf8_is_refused_and_creates_no_session(
+        self, capsys, monkeypatch, tmp_path
+    ):
+        home = tmp_path / "home"
+        monkeypatch.setenv("DISCOVERY_HOME", str(home))
+        _use_source(monkeypatch, ONE_QUESTION)
+
+        code, envelope = _run(
+            capsys, ["start", "--frame", "customer", "--target", "\udcff"]
+        )
+
+        assert code == 1
+        assert set(envelope) == ENVELOPE_KEYS
+        assert envelope["operation"]["status"] == "unknown"
+        assert "--target" in envelope["operation"]["reason"]
+        sessions = home / "sessions"
+        assert not sessions.exists() or list(sessions.iterdir()) == []
+
+    def test_a_role_that_is_not_utf8_is_refused_and_leaves_the_journal_unchanged(
+        self, capsys, monkeypatch, tmp_path
+    ):
+        session_id, _, _ = _start(capsys, monkeypatch, tmp_path, ONE_QUESTION)
+        journal_path = cli._session_dir(session_id) / "journal.jsonl"
+        before = journal_path.read_bytes()
+
+        code, envelope = self._answer(capsys, session_id, tmp_path, "\udcff")
+
+        assert code == 1
+        assert set(envelope) == ENVELOPE_KEYS
+        assert envelope["operation"]["status"] == "unknown"
+        assert "--role" in envelope["operation"]["reason"]
+        assert journal_path.read_bytes() == before
+
+    def test_a_cyrillic_target_and_role_still_work(self, capsys, monkeypatch, tmp_path):
+        monkeypatch.setenv("DISCOVERY_HOME", str(tmp_path / "home"))
+        _use_source(monkeypatch, ONE_QUESTION)
+        code, started = _run(
+            capsys, ["start", "--frame", "customer", "--target", "орг/репозиторий"]
+        )
+        assert code == 20
+        session_id = started["next_action"]["session_id"]
+        header = json.loads(
+            (cli._session_dir(session_id) / "header.json").read_text(encoding="utf-8")
+        )
+        assert header["target"] == "орг/репозиторий"
+
+        _, envelope = self._answer(capsys, session_id, tmp_path, "заказчик")
+
+        assert envelope["operation"]["status"] == "ok"
+        roles = [
+            e["participant_role"]
+            for e in cli._journal(session_id).events()
+            if e.get("event") == "answer_recorded"
+        ]
+        assert roles == ["заказчик"]

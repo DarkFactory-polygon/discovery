@@ -11,6 +11,8 @@ import json
 import os
 from pathlib import Path
 
+from discovery.fileio import write_all
+
 QUESTION_ASKED = "question_asked"
 ANSWER_RECORDED = "answer_recorded"
 ANSWER_SUPERSEDED = "answer_superseded"
@@ -49,9 +51,12 @@ class Journal:
 
         Opens the file for append, takes an exclusive lock, writes a
         single ``json.dumps(...) + "\\n"`` line, flushes and fsyncs, then
-        unlocks and closes. Any embedded newline in a field value is
-        JSON-escaped by ``json.dumps``, so one event always yields exactly
-        one physical line.
+        unlocks and closes. Short writes are retried until the whole line is
+        written; if a write fails part-way, the file is truncated back to its
+        length before this call (still under the lock) and the error is
+        re-raised, so a failed append never leaves a torn line behind. Any
+        embedded newline in a field value is JSON-escaped by ``json.dumps``,
+        so one event always yields exactly one physical line.
         """
         record = {**event, "ts": event.get("ts") or _now()}
         line = json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n"
@@ -60,7 +65,23 @@ class Journal:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             try:
-                os.write(fd, line.encode("utf-8"))
+                # Under the lock no cooperating writer can grow the file, so
+                # this is where this line will start.
+                start = os.fstat(fd).st_size
+                try:
+                    write_all(fd, line.encode("utf-8"))
+                except BaseException as exc:
+                    # A failure after part of the line reached the disk would
+                    # leave a torn last line that makes the whole journal
+                    # unreadable: cut it off before releasing the lock.
+                    try:
+                        os.ftruncate(fd, start)
+                    except OSError as trunc_exc:
+                        exc.add_note(
+                            f"could not truncate {self._path} back to {start} "
+                            f"bytes: {trunc_exc}"
+                        )
+                    raise
                 os.fsync(fd)
             finally:
                 fcntl.flock(fd, fcntl.LOCK_UN)
@@ -85,8 +106,16 @@ class Journal:
         if not self._path.exists():
             return []
         result = []
+        # Split on "\n" only, never `str.splitlines()`: `append` writes with
+        # `ensure_ascii=False`, so U+2028, U+2029 and U+0085 reach the file
+        # raw inside JSON strings, and `splitlines()` would cut one record in
+        # two at each of them. `json.dumps` escapes every control character
+        # below U+0020, so "\n" is the only record terminator that can occur.
+        # Decode the bytes rather than `read_text()`: text mode translates a
+        # lone "\r" into "\n" before the split, which would turn one corrupt
+        # physical line into two records that each parse.
         for line_number, line in enumerate(
-            self._path.read_text(encoding="utf-8").splitlines(), start=1
+            self._path.read_bytes().decode("utf-8").split("\n"), start=1
         ):
             if not line:
                 continue
